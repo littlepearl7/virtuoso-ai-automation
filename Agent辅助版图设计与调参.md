@@ -11,7 +11,7 @@
 
 默认的 auto 模型在某些场景下表现一般，建议在开始对话前更换模型。个人习惯使用 Deepseek-V4-Pro，性价比高。也可以根据偏好选择其他模型。
 
-![](./images/Pasted image 20260627211216.png)
+![](./images/Pasted_image_20260627211216.png)
 
 ### 2. 安装 virtuoso-bridge-lite
 
@@ -19,7 +19,7 @@
 
 与 Agent 对话即可自动完成安装。机房电脑未配置 Python 环境，可以让Agent 一并处理。
 
-![](./images/Pasted image 20260627211321.png)
+![](./images/Pasted_image_20260627211321.png)
 
 Agent 会自动执行安装流程。
 
@@ -31,17 +31,17 @@ Agent 会自动执行安装流程。
 
 选用 NAT 模式 + 端口转发，而不是桥接模式。NAT 让虚拟机和宿主机组成一个独立子网，不受机房网络变化影响。
 
-![](./images/Pasted image 20260627211815.png)
+![](./images/Pasted_image_20260627211815.png)
 
 在 VMware 右上角【编辑】菜单中找到【虚拟网络编辑器】。
 
 若非管理员模式打开，会弹出提示，点击【更改设置】即可。
 
-![](./images/Pasted image 20260627211927.png)
+![](./images/Pasted_image_20260627211927.png)
 
 选中【VMnet8】，切换至 NAT 模式，然后点击【NAT 设置】。
 
-![](./images/Pasted image 20260627212207.png)
+![](./images/Pasted_image_20260627212207.png)
 
 点击【添加】。
 
@@ -55,7 +55,7 @@ Agent 会自动执行安装流程。
 
 注意子网 IP（设为 `192.168.0.0`）和子网掩码（设为 `255.255.255.0`）也需要按图示修改。
 
-![](./images/Pasted image 20260627212957.png)
+![](./images/Pasted_image_20260627212957.png)
 
 ### 2. 手动配置 IPv4
 
@@ -63,7 +63,7 @@ Agent 会自动执行安装流程。
 
 右键桌面选择【Open in Terminal】打开终端。
 
-![](./images/Pasted image 20260627214717.png)
+![](./images/Pasted_image_20260627214717.png)
 
 配置地址需要 root 权限。先输入第一条命令进入 root，再输入第二条命令进行配置。
 
@@ -72,7 +72,7 @@ Agent 会自动执行安装流程。
 [root@IC ~]# sudo vi /etc/sysconfig/network-scripts/ifcfg-eth0
 ```
 
-![](./images/Pasted image 20260627213312.png)
+![](./images/Pasted_image_20260627213312.png)
 
 按下 **Enter** 进入编辑器后按 **i** 键进入编辑模式，按图示内容配置。注意配置文件中第九行的关键字是 `NETMASK`，图中误写为 `NEWMASK`（之后通过命令进行修改）。
 
@@ -97,7 +97,7 @@ Starting sshd:    [ OK ]
 
 再次让 Agent 发起连接。
 
-![](./images/Pasted image 20260627214544.png)
+![](./images/Pasted_image_20260627214544.png)
 
 连接成功。
 
@@ -105,7 +105,7 @@ Starting sshd:    [ OK ]
 
 先启动 Virtuoso。
 
-![](./images/Pasted image 20260627214736.png)
+![](./images/Pasted_image_20260627214736.png)
 
 然后让 Agent 启动 virtuoso-bridge daemon，建立桥接以便后续的自动化调参。
 
@@ -141,11 +141,11 @@ Agent 经过分析后返回调参结果。
 
 AI 需要先了解相关知识点才能生成更好的结果。将版图教程提供给 Agent，然后让其绘制版图。之所以要喂教程，是因为通用 AI 并不预先知道 SMIC 180nm 的层号、最小间距等工艺规则，需要你把层映射表、关键 DRC 规则作为上下文提供给它。
 
-![](./images/Pasted image 20260627215357.png)
+![](./images/Pasted_image_20260627215357.png)
 
 Agent 经过分析后生成一个脚本。这里的脚本可能是 SKILL 脚本（直接在 Virtuoso OA 数据库中创建图形），也可能是 Python GDS 脚本（生成 GDS 文件后再用 `strmin` 导入）。两种方案各有优劣，SKILL 更原生但语法容易踩坑，GDS 更精确但多一道导入步骤。
 
-![](./images/99ad9aa73fcadfb60ac28e080b30e332 1.png)
+![](./images/99ad9aa73fcadfb60ac28e080b30e332-1.png)
 
 按提示在 CIW 中执行脚本。
 
@@ -167,7 +167,7 @@ Agent 经过分析后生成一个脚本。这里的脚本可能是 SKILL 脚本�
 
 选择 DRC 规则文件，路径位于 `/home/IC/pdk/SPDK18MSE_1833_OA_CDS_V1.11_4/smic18mse_1833_1P6M_5Ia_1TMa1_MIM10_oa_cds_2019_01_15_v1.11_4/Calibre/DRC/_SMIC_CalDRC_018LGMS_1833_V1.19_REV1_0.drc_`
 
-![](./images/51b19054f4dd2d42d053ab2324795692 1.png)
+![](./images/51b19054f4dd2d42d053ab2324795692-1.png)
 
 点击 **OK**，再点击 **Run DRC**。
 
