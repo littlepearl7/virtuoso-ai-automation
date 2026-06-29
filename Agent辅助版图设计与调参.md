@@ -1,6 +1,3 @@
-
-调参部分复现的视频：[小学生也能设计模拟电路 - Agent实操](https://www.bilibili.com/video/BV1hQddBnEdx/)
-
 > 操作中遇到任何问题，可以直接向 AI 提问，善用 AI 工具能大幅提升效率。
 
 ## 一、工具安装
