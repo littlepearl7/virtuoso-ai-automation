@@ -73,26 +73,52 @@ VB_REMOTE_USER=IC
 | 2 | NAT 设置 → 添加端口转发：宿主机 2222 → 192.168.0.200:22 |
 | 3 | 子网 IP 设为 `192.168.0.0`，子网掩码 `255.255.255.0` |
 
-#### 2.2 虚拟机静态 IP
+端口转发的目标 IP 必须与 guest 当前 IP 一致。若 guest 使用 DHCP，先在 guest 用 `ip -4 addr show dev <接口名>` 查看租约，再核对转发规则。DHCP 地址变化后，更新转发目标或设置 DHCP 保留地址。Bridge 若直连 guest IP，则它的 `VB_REMOTE_HOST` 也必须设为当前可达地址。直连 SSH 与 NAT 端口转发是两条不同路径，不要把旧的转发 IP 当作 guest 当前 IP。
 
-编辑 `/etc/sysconfig/network-scripts/ifcfg-eth0`：
+#### 2.2 Guest 网卡和 DHCP 地址
+
+先用 `ip addr` 确认实际接口名。新版 RHEL/CentOS 常见名称为 `ens33`，旧系统可能为 `eth0`。接口存在但处于 `DOWN` 时，在 guest root 终端执行：
+
+```bash
+ip link set ens33 up
+dhclient -v ens33
+ip -4 addr show dev ens33
+ip route
+```
+
+将示例中的 `ens33` 替换为实际接口名。`ip link set ... up` 成功时通常不打印内容。DHCP 成功后，应能看到接口的 IPv4 地址和到 VMnet8 网段的路由。若仍无地址，检查 VMware 虚拟网卡是否已连接，以及 VMnet8 DHCP 是否运行。
+
+若要让接口在 guest 启动时自动启用，可在 `/etc/sysconfig/network-scripts/ifcfg-ens33` 中确认：
 
 ```
-DEVICE=eth0
+DEVICE=ens33
+ONBOOT=yes
+BOOTPROTO=dhcp
+```
+
+文件名和 `DEVICE` 都必须使用 guest 的实际接口名。不同发行版可能通过 NetworkManager 管理连接，应按该系统实际使用的网络管理器设置开机连接。
+
+#### 2.3 虚拟机静态 IP（可选）
+
+如需静态地址，先确认地址属于 VMnet8 子网、避开 DHCP 地址池，并使 guest 地址、NAT 转发目标和 bridge 直连地址一致。编辑与实际接口对应的配置文件，例如 `/etc/sysconfig/network-scripts/ifcfg-ens33`：
+
+```
+DEVICE=ens33
 ONBOOT=yes
 BOOTPROTO=static
 IPADDR=192.168.0.200
 NETMASK=255.255.255.0
+GATEWAY=192.168.0.2
 ```
 
-注意关键字是 `NETMASK`，不要误写为 `NEWMASK`。
+示例中的地址仅适用于其对应的 `192.168.0.0/24` 子网。将其用于其他 VMnet8 子网前，需替换 IP 和网关。关键字是 `NETMASK`，不要误写为 `NEWMASK`。
 
 ```bash
 # 如果你是 IC 用户（非 root），用 sudo
-sudo vi /etc/sysconfig/network-scripts/ifcfg-eth0
+sudo vi /etc/sysconfig/network-scripts/ifcfg-ens33
 ```
 
-#### 2.3 宿主机 SSH 配置
+#### 2.4 宿主机 SSH 配置
 
 `~/.ssh/config`：
 ```
@@ -104,7 +130,7 @@ Host virt-vm
 
 测试连接：`ssh virt-vm "echo connected"`
 
-#### 2.4 空密码 SSH（机房环境适用）
+#### 2.5 空密码 SSH（机房环境适用）
 
 若虚拟机没有设置密码，需开启空密码登录：
 
@@ -123,17 +149,37 @@ sudo service sshd restart
 
 #### 3.2 加载 Bridge 守护进程
 
-让 agent 向 Virtuoso 发送指令，在 CIW 中手动执行：
+在 CIW 中手动执行 bridge 当前版本提供的 setup 文件路径。常见路径如下，实际路径以 `virtuoso-bridge status` 的提示为准：
 
 ```skill
-load("/tmp/virtuoso_bridge_IC/Dell/virtuoso_bridge/virtuoso_setup.il")
+load("/tmp/virtuoso_bridge_IC/virtuoso_bridge/virtuoso_setup.il")
 ```
 
 这一步必须手动完成，因为 Virtuoso 需要用户通过 GUI 启动，bridge 的加载是其初始化步骤。
 
 #### 3.3 确认连接
 
-agent 通过 SSH 确认 bridge daemon 正常运行后，即完成准备工作。
+依次检查 SSH、bridge tunnel 和 CIW daemon。`virtuoso-bridge status` 应显示 tunnel running、daemon OK。最后运行只读请求 `virtuoso-bridge eval '1 + 1'`，确认返回 `2` 且无 errors/warnings。
+
+#### 3.4 连接故障诊断
+
+按链路顺序检查，不要仅凭一个错误提示推断根因。
+
+1. **Guest 网卡和 IP** — 在 guest 执行 `ip link show ens33`、`ip -4 addr show dev ens33`、`ip route`。若接口为 DOWN，先启用接口并运行 DHCP，参见 2.2。确认拿到 VMnet8 子网内地址且路由正确。
+2. **Guest SSH 服务** — 执行 `systemctl status sshd` 和 `ss -lntp | grep ':22'`。旧发行版没有 `ss` 时可用 `netstat -lntp | grep ':22'`。确认 sshd 正在运行并监听 22 端口。
+3. **宿主机到 Guest SSH** — 从宿主机直接连 guest 当前 IP，确认 SSH 可用后再启动 bridge。Windows 示例：
+
+   ```powershell
+   ssh -b <宿主机VMnet8接口IP> -o ConnectTimeout=5 IC@<guest-IP> "hostname; command -v python"
+   ```
+
+   若使用 NAT 转发，则测试 `ssh -p 2222 IC@127.0.0.1 "hostname"`，并确认 VMware 转发目标 IP 等于 guest 当前 IP。
+
+4. **Bridge tunnel** — 运行 `virtuoso-bridge status` 和 `virtuoso-bridge start`。若 SSH 不通或 guest 尚无 IP，先修复网络。提示 `No Python interpreter found` 时，先验证 SSH 和 guest 中的 `command -v python`，不要直接判断为 Python 未安装。
+5. **CIW daemon** — 若 tunnel running 但 daemon 显示 NO RESPONSE，在 Virtuoso CIW 加载 status 输出的 setup 文件路径。CIW 尚未加载 setup 时，SSH tunnel 可以正常运行，但 SKILL 请求无法响应。
+6. **端到端验证** — daemon OK 后运行 `virtuoso-bridge eval '1 + 1'`，预期输出为 `2`。
+
+若 Bash 显示 `>` 续行提示符，表示 shell 正等待未完成的引号或命令。按一次 `Ctrl+C` 回到正常的 shell 提示符，再输入命令本身。不要把 `[root@IC ~]#`、`>`、终端日志或命令输出一并粘贴进 shell。单独运行 `ip link set <接口名> up` 成功时通常没有输出。
 
 ### 阶段 4：原理图参数调优（核心用途）
 
